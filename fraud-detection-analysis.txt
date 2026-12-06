@@ -1,0 +1,181 @@
+# Credit Card Fraud Detection Analysis
+
+**Business question:** Which transaction patterns consistently signal fraudulent behaviour, and what triggers should be set in a real-time fraud alert system?
+
+**Tools:** Python (pandas, NumPy, matplotlib, seaborn), Power BI (DAX), Google Colab
+
+![Dashboard](dashboard_preview.png.png)
+## Dataset
+
+Simulated credit card transactions from the Sparkov data generation tool (Kaggle: `kartik2112/fraud-detection`).
+
+| | Train | Test |
+|---|---|---|
+| Period | Jan 2019 - Jun 2020 | Jun 2020 - Dec 2020 |
+| Transactions | 1,296,675 | 555,719 |
+| Fraud rate | 0.579% | 0.386% |
+
+Fraud is rare, so accuracy is not a useful metric here. I used fraud rate per segment, precision and recall instead.
+
+## Approach
+
+1. Cleaned the data (no missing values or duplicates) and converted dates.
+2. Engineered features: hour, night flag, age, age group, customer-to-merchant distance, city size.
+3. Added customer-level behaviour features: amount vs the customer's own average, and minutes since the last transaction (computed from past data only).
+4. Analysed time, amount, category and demographic patterns.
+5. Turned the patterns into 5 alert rules, combined them into a risk score and tested each rule.
+6. Validated the rules on a separate, later time period (`fraudTest.csv`).
+7. Built a Power BI dashboard with slicers.
+
+## Key findings
+
+**Time:** 22:00-03:59 holds 23.5% of transactions but 84.8% of fraud. Fraud rate is 2.09% at night vs 0.115% in the day (about 18x). The pattern repeats on every day of the week.
+
+**Amount:** Transactions of $250 or more are about 3% of all transactions but hold 74.7% of fraud. The fraud rate in the $750-$1000 bucket is 51%.
+
+**Category:** `shopping_net` (1.76%), `misc_net` (1.45%) and `grocery_pos` (1.41%) have the highest fraud rates. Together they hold about 58% of fraud.
+
+**Customer behaviour:** Fraud transactions are a median of 5.2x the customer's usual amount (legit: 0.66x) and come a median of 82 minutes after the previous one (legit: 277 minutes).
+
+**Demographics are weak signals:** Age 55+ (about 0.77%) vs age 35-44 (0.43%), male 0.64% vs female 0.53%. State and city-size differences are small or based on few cards, so I did not use them in alert rules.
+
+**Night alone is not a signal:** Night-only transactions (no other flag) have a 0.581% fraud rate, the same as the overall 0.579%. Night works as a multiplier that raises risk when combined with high amount or an amount spike.
+
+## Alert rules and risk score
+
+| Rule | Condition | Points |
+|---|---|---|
+| R1 | Night (22:00-03:59) | 30 |
+| R2 | Amount >= $250 | 30 |
+| R3 | Amount > 5x customer average | 25 |
+| R4 | Category: shopping_net, misc_net, grocery_pos | 10 |
+| R5 | Less than 30 minutes since last transaction | 10 |
+
+| Tier | Score | Suggested action |
+|---|---|---|
+| Critical | 70+ | Block or hold |
+| High | 60-69 | OTP / step-up verification |
+| Watch | 40-59 | Monitor only |
+| Low | below 40 | Allow |
+
+## Results
+
+| Tier | Data | Transactions | Fraud caught | Precision |
+|---|---|---|---|---|
+| Critical | Train | 0.84% | 62.0% | 42.9% |
+| Critical | **Test** | 0.73% | 61.6% | 32.8% |
+
+On the later test period the Critical tier still caught about 62% of fraud while flagging under 1% of transactions. Precision fell because the test period has a lower base fraud rate (0.386%), but the lift over the base rate stayed high (about 85x).
+
+## Limitations
+
+- The data is simulated, so real-world patterns may differ. For example, no fraud above $1,376 exists in this data.
+- Rule thresholds and weights were chosen on the train data (I tuned the weights after one version performed worse). The test set was not used to choose anything.
+- About 20% of fraud falls in the Low tier. These are cases the 5 rules do not catch.
+- Age and gender were analysed but not used in alert rules, since decisions based on them can be discriminatory.
+- The Power BI dashboard uses the train data only.
+
+## Repository structure
+
+```
+fraud-detection-analysis/
+├── notebooks/fraud_detection_analysis.ipynb
+├── powerbi/credit_card_fraud_dashboard.pbix
+├── powerbi/dashboard_preview.png
+└── README.md
+```
+
+## How to run
+
+# Credit Card Fraud Detection Analysis
+
+**Business question:** Which transaction patterns consistently signal fraudulent behaviour, and what triggers should be set in a real-time fraud alert system?
+
+**Tools:** Python (pandas, NumPy, matplotlib, seaborn), Power BI (DAX), Google Colab
+
+![Dashboard](powerbi/dashboard_preview.png)
+
+## Dataset
+
+Simulated credit card transactions from the Sparkov data generation tool (Kaggle: `kartik2112/fraud-detection`).
+
+| | Train | Test |
+|---|---|---|
+| Period | Jan 2019 - Jun 2020 | Jun 2020 - Dec 2020 |
+| Transactions | 1,296,675 | 555,719 |
+| Fraud rate | 0.579% | 0.386% |
+
+Fraud is rare, so accuracy is not a useful metric here. I used fraud rate per segment, precision and recall instead.
+
+## Approach
+
+1. Cleaned the data (no missing values or duplicates) and converted dates.
+2. Engineered features: hour, night flag, age, age group, customer-to-merchant distance, city size.
+3. Added customer-level behaviour features: amount vs the customer's own average, and minutes since the last transaction (computed from past data only).
+4. Analysed time, amount, category and demographic patterns.
+5. Turned the patterns into 5 alert rules, combined them into a risk score and tested each rule.
+6. Validated the rules on a separate, later time period (`fraudTest.csv`).
+7. Built a Power BI dashboard with slicers.
+
+## Key findings
+
+**Time:** 22:00-03:59 holds 23.5% of transactions but 84.8% of fraud. Fraud rate is 2.09% at night vs 0.115% in the day (about 18x). The pattern repeats on every day of the week.
+
+**Amount:** Transactions of $250 or more are about 3% of all transactions but hold 74.7% of fraud. The fraud rate in the $750-$1000 bucket is 51%.
+
+**Category:** `shopping_net` (1.76%), `misc_net` (1.45%) and `grocery_pos` (1.41%) have the highest fraud rates. Together they hold about 58% of fraud.
+
+**Customer behaviour:** Fraud transactions are a median of 5.2x the customer's usual amount (legit: 0.66x) and come a median of 82 minutes after the previous one (legit: 277 minutes).
+
+**Demographics are weak signals:** Age 55+ (about 0.77%) vs age 35-44 (0.43%), male 0.64% vs female 0.53%. State and city-size differences are small or based on few cards, so I did not use them in alert rules.
+
+**Night alone is not a signal:** Night-only transactions (no other flag) have a 0.581% fraud rate, the same as the overall 0.579%. Night works as a multiplier that raises risk when combined with high amount or an amount spike.
+
+## Alert rules and risk score
+
+| Rule | Condition | Points |
+|---|---|---|
+| R1 | Night (22:00-03:59) | 30 |
+| R2 | Amount >= $250 | 30 |
+| R3 | Amount > 5x customer average | 25 |
+| R4 | Category: shopping_net, misc_net, grocery_pos | 10 |
+| R5 | Less than 30 minutes since last transaction | 10 |
+
+| Tier | Score | Suggested action |
+|---|---|---|
+| Critical | 70+ | Block or hold |
+| High | 60-69 | OTP / step-up verification |
+| Watch | 40-59 | Monitor only |
+| Low | below 40 | Allow |
+
+## Results
+
+| Tier | Data | Transactions | Fraud caught | Precision |
+|---|---|---|---|---|
+| Critical | Train | 0.84% | 62.0% | 42.9% |
+| Critical | **Test** | 0.73% | 61.6% | 32.8% |
+
+On the later test period the Critical tier still caught about 62% of fraud while flagging under 1% of transactions. Precision fell because the test period has a lower base fraud rate (0.386%), but the lift over the base rate stayed high (about 85x).
+
+## Limitations
+
+- The data is simulated, so real-world patterns may differ. For example, no fraud above $1,376 exists in this data.
+- Rule thresholds and weights were chosen on the train data (I tuned the weights after one version performed worse). The test set was not used to choose anything.
+- About 20% of fraud falls in the Low tier. These are cases the 5 rules do not catch.
+- Age and gender were analysed but not used in alert rules, since decisions based on them can be discriminatory.
+- The Power BI dashboard uses the train data only.
+
+## Repository structure
+
+```
+fraud-detection-analysis/
+├── notebooks/fraud_detection_analysis.ipynb
+├── powerbi/credit_card_fraud_dashboard.pbix
+├── powerbi/dashboard_preview.png
+└── README.md
+```
+
+## How to run
+
+1. Download the dataset from Kaggle (`kartik2112/fraud-detection`) and place `fraudTrain.csv` and `fraudTest.csv` next to the notebook.
+2. Open the notebook in Google Colab or Jupyter and run the cells in order.
